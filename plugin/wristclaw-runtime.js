@@ -574,8 +574,26 @@ async function synthesizeExtensionAudio(text, { cfg, preferredVoice } = {}) {
     }
   }
 
-  // No say fallback — intentionally omitted per voice preferences.
-  log.warn("TTS: all synthesis paths failed, returning null");
+  // 3. macOS `say` fallback (last resort). Always available on darwin without
+  // setup, so a fresh install doesn't fall back to silent text-only replies.
+  // Quality is much lower than Kokoro/Piper/cloud SDKs; the log line below
+  // surfaces the upgrade path each time we hit this branch.
+  if (process.platform === "darwin") {
+    try {
+      // --file-format=m4af + --data-format=aac matches the AUDIO_RESPONSE
+      // wire format the watch expects; no transcode pass needed.
+      await execFileAsync("say", ["-o", m4aPath, "--file-format=m4af", "--data-format=aac", text], { maxBuffer: 64 * 1024 * 1024 });
+      const bytes = await fsp.readFile(m4aPath);
+      log.info(`TTS via macOS \`say\` (fallback) ok: ${bytes.length} bytes dt=${Date.now() - tTtsStart}ms — for better voices, install Kokoro/Piper (and set WRISTCLAW_KOKORO_BIN/WRISTCLAW_PIPER_BIN) or configure an OpenClaw TTS provider (elevenlabs / openai)`);
+      return bytes;
+    } catch (err) {
+      log.warn(`TTS macOS \`say\` fallback failed: ${String(err)}`);
+    } finally {
+      fsp.unlink(m4aPath).catch(() => {});
+    }
+  }
+
+  log.warn("TTS: all synthesis paths failed (Kokoro/Piper/SDK provider/macOS say) — returning null; watch will get text-only reply");
   return null;
 }
 

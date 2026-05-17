@@ -54,12 +54,25 @@ See `wristclaw-intents.default.json` in this package for the schema. To
 customize: copy it to `~/.openclaw/wristclaw-intents.json`, add your skill
 files / binaries / regexes, and restart the gateway.
 
-## TTS binaries
+## TTS
 
-The channel can synthesize voice replies via Kokoro or Piper. Set
-`WRISTCLAW_KOKORO_BIN` and `WRISTCLAW_PIPER_BIN` if the binaries aren't on
-`$PATH`. With no TTS binary available the channel falls back to text-only
-replies on the wrist.
+The channel tries voice synthesis in this order, falling through on failure:
+
+1. **Local Kokoro / Piper** — best quality and fastest. Set
+   `WRISTCLAW_KOKORO_BIN` / `WRISTCLAW_PIPER_BIN` if the binaries aren't
+   already on `$PATH`. Kokoro covers English voices (`af_bella`, `am_adam`,
+   …); Piper covers other languages (`karlsson` / `thorsten` for German,
+   `siwis` for French, etc.).
+2. **OpenClaw SDK provider** — uses whatever TTS provider OpenClaw is
+   configured with (ElevenLabs, OpenAI, etc.). Set up in your OpenClaw
+   `messages.media.audio.models`. Higher latency than local but no install.
+3. **macOS `say` fallback** — always available on darwin, no setup. Quality
+   is much lower than the options above but beats silent text-only replies
+   on a fresh install. Each invocation logs an upgrade hint pointing at
+   options 1 and 2.
+
+On Linux with neither Kokoro/Piper nor an SDK provider configured, the watch
+gets text-only replies (no audio frame).
 
 ## License
 
