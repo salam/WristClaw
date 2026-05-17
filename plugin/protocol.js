@@ -16,7 +16,8 @@ export const MSG = Object.freeze({
   EXT_INVOKE: 0x0d,
   CONTEXT: 0x0e,
   CONFIG: 0x0f,
-  LOCAL_ACTION: 0x10
+  LOCAL_ACTION: 0x10,
+  EXT_REORDER: 0x11
 });
 
 export const HEADER_SIZE = 37;

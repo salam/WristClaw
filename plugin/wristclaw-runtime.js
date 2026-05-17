@@ -1076,10 +1076,14 @@ export class WristClawRelayClient {
       channel: CHANNEL,
       accountId: this.account.accountId
     });
-    await runInboundReplyTurn({
+    const _t0 = Date.now();
+    log.info(`[diag] dispatchText: invoking runInboundReplyTurn textLen=${text.length} extensionId=${options.extensionId ?? "none"} model=${cfg.agents?.defaults?.model?.primary ?? "?"}`);
+    try {
+      await runInboundReplyTurn({
       channel: CHANNEL,
       accountId: this.account.accountId,
       raw: { text, ...options },
+      log: (evt) => log.info(`[diag] turn stage=${evt?.stage} event=${evt?.event} admission=${evt?.admission ?? "?"} reason=${evt?.reason ?? "?"} messageId=${evt?.messageId ?? "?"}`),
       adapter: {
         ingest: () => ({
           id: ctxPayload.MessageSid,
@@ -1101,9 +1105,10 @@ export class WristClawRelayClient {
           dispatchReplyWithBufferedBlockDispatcher,
           delivery: {
             deliver: async (payload, info) => {
+              log.info(`[diag] deliver-cb: kind=${info?.kind} payloadKeys=${Object.keys(payload ?? {}).join(",")} textLen=${typeof payload?.text === "string" ? payload.text.length : "n/a"} mediaUrlsLen=${Array.isArray(payload?.mediaUrls) ? payload.mediaUrls.length : "n/a"}`);
               await this.deliverReplyPayload(payload, { ...options, kind: info.kind });
             },
-            onError: (err) => log.warn(`WristClaw delivery failed: ${String(err)}`)
+            onError: (err) => log.warn(`[diag] WristClaw delivery failed: ${String(err)}`)
           },
           replyOptions: {
             ...replyPipeline,
@@ -1115,6 +1120,11 @@ export class WristClawRelayClient {
         })
       }
     });
+      log.info(`[diag] dispatchText: runInboundReplyTurn returned cleanly dt=${Date.now()-_t0}ms`);
+    } catch (err) {
+      log.warn(`[diag] dispatchText: runInboundReplyTurn THREW dt=${Date.now()-_t0}ms err=${String(err)} stack=${err?.stack?.split("\n").slice(0,3).join(" | ")}`);
+      throw err;
+    }
   }
 
   async deliverReplyPayload(payload, options = {}) {
@@ -1182,6 +1192,7 @@ export class WristClawRelayClient {
         if (kind === "audio") audioDelivered = true;
         this.sendExtensionResponse(extensionId, kind, text || "Media", outBytes.toString("base64"));
       } else {
+        if (msgType === MSG.AUDIO_RESPONSE) audioDelivered = true;
         this.sendEncrypted(msgType, outBytes);
       }
     }
