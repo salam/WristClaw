@@ -1,4 +1,4 @@
-# @wristclaw/openclaw-channel
+# @wristclaw/openclaw
 
 OpenClaw channel plugin for [WristClaw](https://wristclaw.app) — a native
 Apple Watch / iPhone client that talks to an OpenClaw agent over an
@@ -19,8 +19,8 @@ The watch and iPhone clients are distributed via TestFlight from
 ## Install
 
 ```sh
-npm install -g @wristclaw/openclaw-channel
-openclaw plugins install $(npm root -g)/@wristclaw/openclaw-channel
+npm install -g @wristclaw/openclaw
+openclaw plugins install $(npm root -g)/@wristclaw/openclaw
 openclaw plugins registry --refresh
 openclaw gateway restart
 ```
@@ -29,8 +29,8 @@ Or, to keep it scoped to a single OpenClaw instance:
 
 ```sh
 cd ~/.openclaw
-npm install @wristclaw/openclaw-channel
-openclaw plugins install ./node_modules/@wristclaw/openclaw-channel
+npm install @wristclaw/openclaw
+openclaw plugins install ./node_modules/@wristclaw/openclaw
 ```
 
 ## Pair a watch

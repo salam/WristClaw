@@ -16,7 +16,7 @@ metadata:
     # manager. The shell installer is offered only as a documented fallback.
     - id: plugin
       kind: node
-      package: "@wristclaw/openclaw-channel"
+      package: "@wristclaw/openclaw"
       label: "Install the WristClaw OpenClaw channel (npm)"
     - id: plugin-script-fallback
       kind: shell
@@ -111,7 +111,7 @@ Don't register the channel until the user replies "confirm" (or your channel's e
 ### 5. Install the channel plugin (idempotent)
 
 ```bash
-npm install -g @wristclaw/openclaw-channel
+npm install -g @wristclaw/openclaw
 ```
 
 If `npm` isn't available in the agent's environment, fall back to fetching the shell installer for inspection (see the front-matter install spec).
@@ -413,7 +413,7 @@ This skill grants an inbound channel ongoing access to the agent. Treat installa
 
 ### Install path
 
-- **Preferred:** `npm install -g @wristclaw/openclaw-channel`. The package is signed by npm's integrity hashes and pinned by `npm`/`pnpm`/`yarn` lockfiles. Verify SHA-256 against the [release notes](https://github.com/salam/WristClaw/releases) before global install if you don't trust npm's chain.
+- **Preferred:** `npm install -g @wristclaw/openclaw`. The package is signed by npm's integrity hashes and pinned by `npm`/`pnpm`/`yarn` lockfiles. Verify SHA-256 against the [release notes](https://github.com/salam/WristClaw/releases) before global install if you don't trust npm's chain.
 - **Documented fallback:** the shell installer at `https://wristclaw.app/install.sh` is fetched separately and inspected before execution (see front-matter `install` spec). **Never** pipe it directly to `bash` without reading it.
 - **From source:** clone the repo, audit `openclaw-plugin/`, run `pnpm install && pnpm build` locally, then `openclaw plugins install ./openclaw-plugin --link`.
 

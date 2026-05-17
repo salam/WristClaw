@@ -131,7 +131,7 @@ npm test
 Install into OpenClaw:
 
 ```sh
-openclaw plugins install @wristclaw/openclaw-channel
+openclaw plugins install @wristclaw/openclaw
 ```
 
 Or from the install script:

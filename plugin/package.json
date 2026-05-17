@@ -1,5 +1,5 @@
 {
-  "name": "@wristclaw/openclaw-channel",
+  "name": "@wristclaw/openclaw",
   "version": "0.1.1",
   "description": "OpenClaw channel plugin for WristClaw Apple Watch relay",
   "type": "module",

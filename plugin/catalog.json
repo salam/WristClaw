@@ -1,7 +1,7 @@
 {
   "plugins": [
     {
-      "name": "@wristclaw/openclaw-channel",
+      "name": "@wristclaw/openclaw",
       "version": "0.1.0",
       "openclaw": {
         "plugin": {
