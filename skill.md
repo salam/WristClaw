@@ -465,11 +465,40 @@ Security reports: open an issue on [github.com/salam/WristClaw](https://github.c
 
 ---
 
+## TTS configuration
+
+The channel tries voice synthesis in this fall-through order, logging the chosen path on every reply:
+
+1. **Local Kokoro** (English voices) and **Piper** (German, French, Italian, etc.). Best quality, lowest latency. The plugin invokes `kokoro-tts` and `piper-tts` by bare name; set `WRISTCLAW_KOKORO_BIN` / `WRISTCLAW_PIPER_BIN` if they aren't on `$PATH`.
+2. **OpenClaw SDK provider** (ElevenLabs, OpenAI, etc.) configured in `messages.media.audio.models`. Cloud fallback.
+3. **macOS `say`** — always available on darwin, no setup. Quality is much lower than 1 and 2 but beats silent text-only replies. Each invocation logs an upgrade hint.
+
+If the gateway runs under launchd (the default on macOS), it inherits a **minimal `PATH`** (`/usr/bin:/bin:/usr/sbin:/sbin`). Any TTS binary in `/opt/homebrew/bin`, `/usr/local/bin`, `~/.local/bin`, or a custom directory will be invisible to the gateway and the plugin will silently fall to step 3. Two ways to fix it:
+
+```bash
+# preferred: set absolute paths via the gateway service env
+launchctl setenv WRISTCLAW_KOKORO_BIN /Users/<you>/bin/kokoro-tts
+launchctl setenv WRISTCLAW_PIPER_BIN  /Users/<you>/bin/piper-tts
+openclaw gateway restart
+
+# alternative: symlink into /usr/local/bin (already on launchd's PATH on
+# Intel macs; check `ps eww $(pgrep -nf gateway) | tr ' ' '\n' | grep ^PATH=`
+# before relying on it for Apple Silicon).
+```
+
+Verify with `grep "TTS via" ~/.openclaw/logs/gateway.log | tail`. A healthy install should show `TTS via kokoro(...)` or `TTS via piper(...)` lines after each voice reply, **not** `TTS via macOS \`say\` (fallback)`.
+
+---
+
 ## Troubleshooting
 
 - **"relayURL doesn't match"**: payload was generated against an old address. The canonical URL is `wss://relay.wristclaw.app/ws`. A payload with `wss://wristclaw.app/ws` (apex) is also accepted — both proxy to the same backend.
 - **"sessionID already in use"**: another gateway or old adapter still holds that relay session. Stop the old process and retry.
 - **No traffic from the watch after ~30 s**: the watch isn't joining. Have the user (a) confirm WristClaw is installed on the watch, (b) confirm the iPhone app shows "Relay reachable" in green, (c) launch the watch app once to trigger the reconnect.
+- **Audio replies vanish — logs show `TTS via kokoro ... ok` but no `sendEncrypted: type=0x04` on the wire**: the agent invoked an *extension*, not a Talk-tab voice reply. Extension responses pack text + audio + image bytes into a single `EXT_RESPONSE (0x0c)` frame that the Extensions tab renders. The standalone `AUDIO_RESPONSE (0x04)` and `IMAGE_THUMBNAIL (0x06)` frames are only emitted on the main Talk tab path. If the Extensions tab shows only the text portion, the watch-side decoder isn't rendering the embedded media — file via TestFlight feedback, don't blame the channel.
+- **TTS silently lands on `say`**: `grep "TTS via" ~/.openclaw/logs/gateway.log | tail` shows `TTS via macOS \`say\` (fallback) ok` instead of `TTS via kokoro(...)` / `TTS via piper(...)`. Gateway can't see your TTS binary — it's the launchd-PATH issue documented in [TTS configuration](#tts-configuration) above. Set `WRISTCLAW_KOKORO_BIN` / `WRISTCLAW_PIPER_BIN` and `openclaw gateway restart`.
+- **Watch shows "Connected" but mic-press / extension-tap produces no reply, and logs show only periodic `Resumed WristClaw shared secret` + extension-catalog pushes (`type=0x0a`, `0x11`, `0x0f`)**: handshakes complete but `type=0x02` (audio input) and `type=0x0d` (extension invoke) never arrive. The watch's outbound pipe isn't reaching the relay. In order of likelihood: (a) the installed TestFlight build pre-dates the relay endpoint the gateway is now using — reinstall the latest build; (b) the iPhone-watch BLE companion link dropped — relaunch the watch app; (c) two gateways are sharing the same relay session and racing — `openclaw gateway status` should show one. The fact that the gateway *is* pushing extension catalogs proves outbound works; the problem is purely watch→relay.
+- **`Cannot read properties of undefined (reading 'toString')` in `sendEncrypted` / `pushExtensions`**: the plugin emits an opcode that `protocol.js` doesn't define. Most often `EXT_REORDER (0x11)` on an older clone — `git pull origin main` to pick up the addition, or check `MSG` covers every opcode in `wristclaw-runtime.js`. The catch handler also dereferences `type.toString(16)` which re-throws on undefined — until that's hardened upstream, an unknown opcode crashes `handleRaw` and blocks delivery of *every* subsequent reply, not just the offending frame.
 
 ---
 
