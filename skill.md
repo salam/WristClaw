@@ -126,7 +126,7 @@ openclaw channels add \
   --bind-public-key "<publicKey from payload>"
 ```
 
-The `--bind-public-key` flag stores the watch's X25519 public key with the channel record; on every subsequent connect, the relay-side handshake must match this key. A different watch cannot resume the session.
+The `--bind-public-key` flag stores the watch's X25519 public key with the channel record (`watchPublicKey` in the channel config). The plugin derives the shared secret from that key and ignores any handshake carrying a different one, so another device that learns the session UUID cannot take over the session. The key is accepted as base64 (standard or URL-safe) or hex.
 
 ### 7. Activate and acknowledge
 

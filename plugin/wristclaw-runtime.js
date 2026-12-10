@@ -27,6 +27,7 @@ import { MSG, MAX_PAYLOAD_BYTES, WristClawCrypto, buildJoinFrame, decodePacket, 
 const log = createSubsystemLogger("wristclaw");
 const DEFAULT_RELAY_URL = "wss://relay.wristclaw.app/ws";
 const CHANNEL = "wristclaw";
+const INVALID_WATCH_KEY = "WristClaw watch public key must be a 32-byte X25519 key in base64 or hex";
 
 function stripMarkdown(text) {
   return text
@@ -161,6 +162,20 @@ export function normalizeSessionId(raw) {
   return value.toLowerCase();
 }
 
+/// Parse a watch X25519 public key as it appears in a pairing payload:
+/// base64 (standard or URL-safe, padding optional) or 64 hex characters.
+/// Returns the 32 raw bytes, or null when the value is not a valid key.
+export function parseWatchPublicKey(raw) {
+  const text = String(raw ?? "").trim();
+  let key = null;
+  if (/^[0-9a-f]{64}$/i.test(text)) {
+    key = Buffer.from(text, "hex");
+  } else if (/^[A-Za-z0-9+/_-]{43}=?$/.test(text)) {
+    key = Buffer.from(text.replace(/-/g, "+").replace(/_/g, "/"), "base64");
+  }
+  return key?.length === 32 ? key : null;
+}
+
 export function resolveWristClawAccount(cfg, accountId = "default") {
   const section = cfg.channels?.wristclaw ?? {};
   const accounts = section.accounts && typeof section.accounts === "object" ? section.accounts : {};
@@ -182,6 +197,7 @@ export function resolveWristClawAccount(cfg, accountId = "default") {
     extensionsPath: String(base.extensionsPath ?? section.extensionsPath ?? defaultExtensionsPath()),
     mediaDir: String(base.mediaDir ?? section.mediaDir ?? defaultMediaDir()),
     terse: base.terse !== false,
+    watchPublicKey: String(base.watchPublicKey ?? "").trim(),
     replyMode: base.replyMode === "extension" ? "extension" : "watch"
   };
 }
@@ -206,6 +222,11 @@ export function applyWristClawAccountConfig({ cfg, accountId, input }) {
   if (input.baseUrl) nextAccount.relayUrl = input.baseUrl;
   if (input.token) nextAccount.sessionId = input.token;
   if (input.secret) nextAccount.sessionId = input.secret;
+  if (input.bindPublicKey) {
+    const key = parseWatchPublicKey(input.bindPublicKey);
+    if (!key) throw new Error(INVALID_WATCH_KEY);
+    nextAccount.watchPublicKey = key.toString("base64");
+  }
   next.channels.wristclaw = {
     ...previous,
     enabled: true,
@@ -224,6 +245,7 @@ export function validateWristClawSetupInput({ input }) {
   if (sessionId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)) {
     return "WristClaw session id must be a UUID";
   }
+  if (input.bindPublicKey && !parseWatchPublicKey(input.bindPublicKey)) return INVALID_WATCH_KEY;
   return null;
 }
 
@@ -643,6 +665,17 @@ export class WristClawRelayClient {
     return this.seq;
   }
 
+  /// The watch key this account is pinned to (`watchPublicKey` in the channel
+  /// config, set by `--bind-public-key`), or null when no pin is configured.
+  /// A value that is set but unparseable throws: a typo must not turn the
+  /// pin off.
+  pinnedWatchKey() {
+    if (!this.account.watchPublicKey) return null;
+    const key = parseWatchPublicKey(this.account.watchPublicKey);
+    if (!key) throw new Error(`${INVALID_WATCH_KEY} (account=${this.accountId})`);
+    return key;
+  }
+
   /// Persist *both* the X25519 private key and the most recent peer public
   /// key per account, so the shared secret can be re-derived immediately on
   /// process start — no waiting for an in-flight HANDSHAKE.
@@ -683,6 +716,14 @@ export class WristClawRelayClient {
       } catch (err) {
         log.warn(`Failed to persist host key (${keyPath}): ${String(err)}`);
       }
+    }
+
+    // A pinned watch key is the only key this account will ever pair with, so
+    // derive the shared secret from it directly and ignore the cache.
+    const pinned = this.pinnedWatchKey();
+    if (pinned) {
+      crypto.completeHandshake(pinned);
+      return crypto;
     }
 
     try {
@@ -869,6 +910,11 @@ export class WristClawRelayClient {
     }
     log.info(`handleRaw: type=0x${pkt.type.toString(16).padStart(2,"0")} seq=${pkt.seq} ciphertextLen=${pkt.ciphertext.length} paired=${Boolean(this.crypto.sharedKey)}`);
     if (pkt.type === MSG.HANDSHAKE) {
+      const pinned = this.pinnedWatchKey();
+      if (pinned && !pinned.equals(pkt.ciphertext)) {
+        log.warn(`handleRaw: rejected HANDSHAKE for account=${this.accountId}: key does not match the pinned watch key`);
+        return;
+      }
       this.crypto.completeHandshake(pkt.ciphertext);
       this.sendPlain(MSG.HANDSHAKE, this.crypto.publicKeyRaw);
       this.connected = true;

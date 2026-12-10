@@ -41,6 +41,13 @@ The pair screen in the WristClaw iOS/watchOS app shows three options
 behavior, and `--bind-public-key` flag are documented in the
 [skill file](https://github.com/salam/WristClaw/blob/main/skill.md).
 
+Passing `--bind-public-key "<publicKey from payload>"` to
+`openclaw channels add` pins the channel to that watch: the key is stored
+as `watchPublicKey` on the account, and a handshake from any other key is
+ignored. To pin an account that is already paired, set
+`channels.wristclaw.accounts.<id>.watchPublicKey` to the payload's
+`publicKey` and restart the gateway.
+
 ## Customize prompts and intent routing
 
 Per-turn prompt fragments (skill routing, hard rules, intent hints) are
