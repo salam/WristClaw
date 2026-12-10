@@ -28,6 +28,7 @@ const configSchema = buildJsonChannelConfigSchema({
     extensionsPath: { type: "string" },
     mediaDir: { type: "string" },
     terse: { type: "boolean" },
+    watchPublicKey: { type: "string" },
     accounts: {
       type: "object",
       additionalProperties: {
@@ -41,7 +42,8 @@ const configSchema = buildJsonChannelConfigSchema({
           defaultTo: { type: "string" },
           extensionsPath: { type: "string" },
           mediaDir: { type: "string" },
-          terse: { type: "boolean" }
+          terse: { type: "boolean" },
+          watchPublicKey: { type: "string" }
         }
       }
     }
@@ -89,7 +91,8 @@ export const wristclawPlugin = createChatChannelPlugin({
           extra: {
             relayUrl: account.relayUrl,
             sessionId: account.sessionId,
-            terse: account.terse
+            terse: account.terse,
+            watchKeyPinned: Boolean(account.watchPublicKey)
           }
         })
       },

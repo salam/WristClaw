@@ -53,6 +53,9 @@
           "terse": {
             "type": "boolean"
           },
+          "watchPublicKey": {
+            "type": "string"
+          },
           "accounts": {
             "type": "object",
             "additionalProperties": {
@@ -82,6 +85,9 @@
                 },
                 "terse": {
                   "type": "boolean"
+                },
+                "watchPublicKey": {
+                  "type": "string"
                 }
               }
             }

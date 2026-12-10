@@ -50,6 +50,10 @@
         {
           "flags": "--token <session-id>",
           "description": "WristClaw pairing session UUID"
+        },
+        {
+          "flags": "--bind-public-key <key>",
+          "description": "Watch X25519 public key from the pairing payload; handshakes from any other key are rejected"
         }
       ]
     },
